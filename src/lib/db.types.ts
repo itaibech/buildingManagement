@@ -1667,6 +1667,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sync_runs": {
+                  Row: {
+                    "building_id": string,"counts": NonNullable<Json>,"created_at": string,"created_by": string | null,"created_by_name": string,"file_name": string,"id": string,"operations": NonNullable<Json>,"year": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "building_id"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"file_name"?: string,"id"?: string,"operations"?: NonNullable<Json>,"year": number
+                  }
+                  Update: {
+                    "building_id"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"file_name"?: string,"id"?: string,"operations"?: NonNullable<Json>,"year"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sync_runs_building_id_fkey"
+      columns: ["building_id"]
+isOneToOne: false
+      referencedRelation: "building_cash"
+      referencedColumns: ["building_id"]
+    },{
+      foreignKeyName: "sync_runs_building_id_fkey"
+      columns: ["building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ticket_admin_details": {
                   Row: {
                     "building_id": string,"cost": number | null,"supplier_id": string | null,"ticket_id": string,"updated_at": string,"updated_by": string | null
@@ -1977,6 +2003,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"apply_excel_sync":
+{ Args: { "p_file_name": string,"p_ops": Json,"p_year": number }; Returns: Json
+                           },
 "apply_standing_orders":
 { Args: { "p_apartment_id"?: string }; Returns: number
                            },

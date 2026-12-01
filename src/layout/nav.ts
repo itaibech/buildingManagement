@@ -1,7 +1,7 @@
 // Navigation config shared by the shell (tab bar, side nav) and the "עוד" page.
 import {
   IconAddressBook, IconBriefcase, IconBuilding, IconCheckbox, IconGavel, IconCalendarCheck, IconCalendarEvent, IconChargingPile, IconCoin, IconDots, IconFileImport, IconFolder, IconHammer, IconHome2,
-  IconMessages, IconReportAnalytics, IconSettings, IconShieldLock, IconSpeakerphone, IconTool, IconUsers, IconUsersGroup, type Icon,
+  IconMessages, IconRefresh, IconReportAnalytics, IconSettings, IconShieldLock, IconSpeakerphone, IconTool, IconUsers, IconUsersGroup, type Icon,
 } from '@tabler/icons-react'
 import { he } from '../lib/he'
 import type { PermissionNeed } from '../lib/permissions'
@@ -42,6 +42,7 @@ export const ADMIN_NAV: NavItem[] = [
   { to: '/apartments', label: he.nav.apartments, icon: IconBuilding, hint: he.nav.hints.apartments },
   { to: '/users', label: he.nav.users, icon: IconUsers, hint: he.nav.hints.users },
   { to: '/import', label: he.nav.import, icon: IconFileImport },
+  { to: '/import/sync', label: he.nav.sync, icon: IconRefresh, hint: he.sync.subtitle },
   { to: '/settings', label: he.nav.settings, icon: IconSettings },
   { to: '/settings/permissions', label: he.permissions.title, icon: IconShieldLock },
 ]
