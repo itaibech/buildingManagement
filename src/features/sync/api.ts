@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { todayISO } from '../../lib/dates'
 import { fetchAll } from '../../lib/fetchAll'
 import type { Json } from '../../lib/db.types'
 import { he } from '../../lib/he'
 import { supabase } from '../../lib/supabase'
-import type { DbPayment, Op, SyncDb } from './compare'
+import type { DbPayment, SyncDb } from './compare'
+import type { Check, Op } from './plan'
 
 type WithApartment = { apartments: { number: number } | null }
 const numberOf = (r: WithApartment): number => r.apartments?.number ?? 0
 const EV_PREFIX = he.import.evLabel
 
-interface PaymentRow extends WithApartment {
+export interface PaymentRow extends WithApartment {
   id: string; paid_on: string; for_month: string | null; amount: number; source: string; note: string
   proof_path: string | null; special_id: string | null; settlement_id: string | null
 }
@@ -17,12 +19,13 @@ interface PaymentRow extends WithApartment {
 /** A payment in the month the ledger lands it in (for_month, else paid_on), with what makes it special. */
 export function toDbPayment(r: PaymentRow): DbPayment {
   return {
-    id: r.id, apartment: numberOf(r), month: (r.for_month ?? r.paid_on).slice(0, 7), amount: Number(r.amount), source: r.source,
-    proof: Boolean(r.proof_path), special: Boolean(r.special_id || r.settlement_id),
+    id: r.id, apartment: numberOf(r), month: (r.for_month ?? r.paid_on).slice(0, 7), paidMonth: r.paid_on.slice(0, 7),
+    amount: Number(r.amount), source: r.source, proof: Boolean(r.proof_path), special: Boolean(r.special_id || r.settlement_id),
     ev: r.source === 'ev-import' || r.note.startsWith(EV_PREFIX),
   }
 }
 
+/** The year's payments by ledger month: also settlements of December paid the next January (for_month in the year). */
 async function yearPayments(year: number): Promise<DbPayment[]> {
   const y0 = `${year}-01-01`
   const y1 = `${year + 1}-01-01`
@@ -39,20 +42,42 @@ async function yearEvCharges(year: number): Promise<SyncDb['evCharges']> {
   return rows.map((r) => ({ apartment: numberOf(r), month: r.month.slice(0, 7), amount: Number(r.amount) }))
 }
 
-/** The system's side of a year: apartments, charger apartments, the year's payments and imported EV charges. */
+/** Fees per apartment-month and the standing orders, for modelling the server's auto rows. */
+async function billing(year: number, numbers: Map<string, number>): Promise<Pick<SyncDb, 'fees' | 'standingOrders'>> {
+  const [fees, orders] = await Promise.all([
+    fetchAll((f, t) => supabase.from('monthly_fees').select('apartment_id, month, amount')
+      .gte('month', `${year}-01-01`).lt('month', `${year + 1}-01-01`).order('apartment_id').order('month').range(f, t)),
+    fetchAll((f, t) => supabase.from('apartment_billing').select('apartment_id, standing_order_from')
+      .eq('payment_method', 'standing_order').order('apartment_id').range(f, t)),
+  ])
+  return {
+    fees: fees.flatMap((r) => (r.month ? [{ apartment: numbers.get(r.apartment_id) ?? 0, month: r.month.slice(0, 7), amount: Number(r.amount ?? 0) }] : [])),
+    standingOrders: orders.flatMap((r) => (r.standing_order_from ? [{ apartment: numbers.get(r.apartment_id) ?? 0, from: r.standing_order_from.slice(0, 7) }] : [])),
+  }
+}
+
+async function loadSyncDb(year: number): Promise<SyncDb> {
+  const [apts, chargers, payments, evCharges] = await Promise.all([
+    fetchAll((f, t) => supabase.from('apartments').select('id, number, archived_at').order('id').range(f, t)),
+    fetchAll((f, t) => supabase.from('ev_chargers').select('apartments(number)').order('id').range(f, t)),
+    yearPayments(year),
+    yearEvCharges(year),
+  ])
+  const numbers = new Map(apts.map((a) => [a.id, a.number]))
+  return {
+    apartments: apts.filter((a) => !a.archived_at).map((a) => a.number), chargers: chargers.map(numberOf), payments, evCharges,
+    ...(await billing(year, numbers)), currentMonth: todayISO().slice(0, 7),
+  }
+}
+
+/**
+ * The system's side of a year. Never refetched in the background (focus, staleness): a refetch would reset the
+ * admin's choices. "רענון" refetches on purpose; the server's staleness check guards the rest.
+ */
 export function useSyncDb(year: number, enabled: boolean) {
   return useQuery({
-    queryKey: ['excel-sync-db', year],
-    enabled,
-    queryFn: async (): Promise<SyncDb> => {
-      const [apts, chargers, payments, evCharges] = await Promise.all([
-        fetchAll((f, t) => supabase.from('apartments').select('number').order('id').range(f, t)),
-        fetchAll((f, t) => supabase.from('ev_chargers').select('apartments(number)').order('id').range(f, t)),
-        yearPayments(year),
-        yearEvCharges(year),
-      ])
-      return { apartments: apts.map((a) => a.number), chargers: chargers.map(numberOf), payments, evCharges }
-    },
+    queryKey: ['excel-sync-db', year], enabled, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: () => loadSyncDb(year),
   })
 }
 
@@ -64,17 +89,26 @@ function toCounts(data: unknown): SyncCounts {
   return { inserted: get('inserted'), updated: get('updated'), deleted: get('deleted'), ev_charges: get('ev_charges') }
 }
 
-/** rpc('apply_excel_sync'): the approved operations in one transaction, plus the audit row. */
+/** The server refused because a cell changed since the preview (40001). */
+export class StaleSyncError extends Error {}
+
+export interface ApplyInput { runKey: string; year: number; fileName: string; checks: Check[]; ops: Op[] }
+
+/** rpc('apply_excel_sync'): the approved operations in one transaction, plus the audit row. Same runKey → same result. */
 export function useApplySync() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { year: number; fileName: string; ops: Op[] }): Promise<SyncCounts> => {
+    mutationFn: async (v: ApplyInput): Promise<SyncCounts> => {
       const ops: Json = v.ops.map((o) => ({ ...o }))
-      const { data, error } = await supabase.rpc('apply_excel_sync', { p_year: v.year, p_file_name: v.fileName.slice(0, 200), p_ops: ops })
-      if (error) throw new Error(error.message)
+      const checks: Json = v.checks.map((c) => ({ ...c }))
+      const { data, error } = await supabase.rpc('apply_excel_sync', {
+        p_run_key: v.runKey, p_year: v.year, p_file_name: v.fileName.slice(0, 200), p_checks: checks, p_ops: ops,
+      })
+      if (error) throw error.code === '40001' ? new StaleSyncError(error.message) : new Error(error.message)
       return toCounts(data)
     },
-    onSettled: () => client.invalidateQueries(),
+    // Success refreshes everything (balances, ledgers, history); a refused run leaves the preview and its choices alone.
+    onSuccess: () => client.invalidateQueries(),
   })
 }
 

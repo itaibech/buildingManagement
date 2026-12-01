@@ -1669,14 +1669,14 @@ isOneToOne: false
                   ]
                 },"sync_runs": {
                   Row: {
-                    "building_id": string,"counts": NonNullable<Json>,"created_at": string,"created_by": string | null,"created_by_name": string,"file_name": string,"id": string,"operations": NonNullable<Json>,"year": number
+                    "building_id": string,"counts": NonNullable<Json>,"created_at": string,"created_by": string | null,"created_by_name": string,"file_name": string,"id": string,"operations": NonNullable<Json>,"run_key": string,"year": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "building_id"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"file_name"?: string,"id"?: string,"operations"?: NonNullable<Json>,"year": number
+                    "building_id"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"file_name"?: string,"id"?: string,"operations"?: NonNullable<Json>,"run_key": string,"year": number
                   }
                   Update: {
-                    "building_id"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"file_name"?: string,"id"?: string,"operations"?: NonNullable<Json>,"year"?: number
+                    "building_id"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"file_name"?: string,"id"?: string,"operations"?: NonNullable<Json>,"run_key"?: string,"year"?: number
                   }
                   Relationships: [
                     {
@@ -2004,7 +2004,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "apply_excel_sync":
-{ Args: { "p_file_name": string,"p_ops": Json,"p_year": number }; Returns: Json
+{ Args: { "p_checks": Json,"p_file_name": string,"p_ops": Json,"p_run_key": string,"p_year": number }; Returns: Json
                            },
 "apply_standing_orders":
 { Args: { "p_apartment_id"?: string }; Returns: number

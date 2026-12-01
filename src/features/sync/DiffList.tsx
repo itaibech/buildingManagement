@@ -2,14 +2,17 @@ import { Badge, Checkbox, Group, Paper, Stack, Text } from '@mantine/core'
 import { formatILS, monthLabel } from '../../lib/format'
 import { he } from '../../lib/he'
 import { AptPlate } from '../../ui'
-import { canApply, needsOverride, toShekels, type Choice, type Diff, type Status } from './compare'
+import { toShekels, type Diff, type Status } from './compare'
+import { blockOf, needsOverride, planOps, totalAfter, type Choice } from './plan'
 
 const STATUS_COLOR: Record<Status, string> = { identical: 'stone', new: 'paid', changed: 'signal', system: 'enamel' }
 const ils = (agorot: number): string => formatILS(toShekels(agorot))
 const CHECK_STYLES = { body: { alignItems: 'center', minHeight: 44 } }
 
-function Amounts({ d }: { d: Diff }) {
+function Amounts({ d, choice }: { d: Diff; choice: Choice | undefined }) {
   const delta = (d.excel ?? 0) - d.db
+  const ops = choice?.apply ? planOps(d, choice.override) : null
+  const after = ops ? totalAfter(d, ops) : null
   return (
     <>
       <Text size="sm" className="bm-num">
@@ -20,14 +23,16 @@ function Amounts({ d }: { d: Diff }) {
       {d.charge && d.charge.db !== d.charge.excel && (
         <Text size="xs" c="stone.7" className="bm-num">{he.sync.charge(ils(d.charge.db), ils(d.charge.excel))}</Text>
       )}
+      {d.so && d.status !== 'identical' && <Text size="xs" c="stone.7" className="bm-num">{he.sync.soNote(ils(d.so.fee))}</Text>}
+      {after !== null && after !== d.excel && <Text size="xs" c="signal.8" className="bm-num">{he.sync.after(ils(after))}</Text>}
     </>
   )
 }
 
 function Approve({ d, choice, onChoose, label }: { d: Diff; choice: Choice | undefined; onChoose: (c: Choice) => void; label: string }) {
+  const block = blockOf(d)
   if (d.status === 'identical') return <Text fw={600}>{label}</Text>
-  if (d.unknownApartment) return <><Text fw={600}>{label}</Text><Text size="sm" c="debt.7">{he.sync.unknownApartment}</Text></>
-  if (!canApply(d)) return <><Text fw={600}>{label}</Text><Text size="sm" c="stone.7">{he.sync.cannotApply}</Text></>
+  if (block) return <><Text fw={600}>{label}</Text><Text size="sm" c={block === 'unknown' ? 'debt.7' : 'stone.7'}>{he.sync.block[block]}</Text></>
   if (needsOverride(d)) {
     return (
       <Checkbox size="md" mih={44} styles={CHECK_STYLES} label={`${label} · ${he.sync.override}`} description={he.sync.overrideHint}
@@ -36,6 +41,7 @@ function Approve({ d, choice, onChoose, label }: { d: Diff; choice: Choice | und
   }
   return (
     <Checkbox size="md" mih={44} styles={CHECK_STYLES} label={label} aria-label={he.sync.apply(label)}
+      description={d.kind === 'ev' && d.charger ? he.sync.chargerKeep : undefined}
       checked={choice?.apply ?? false} onChange={(e) => onChoose({ apply: e.currentTarget.checked, override: false })} />
   )
 }
@@ -49,7 +55,7 @@ function DiffRow({ d, choice, onChoose }: { d: Diff; choice: Choice | undefined;
         <Badge variant="light" color={STATUS_COLOR[d.status]} radius="sm">{he.sync.status[d.status]}</Badge>
         {d.flags.map((f) => <Badge key={f} variant="outline" color="signal" radius="sm">{he.sync.flags[f]}</Badge>)}
       </Group>
-      <Amounts d={d} />
+      <Amounts d={d} choice={choice} />
     </Stack>
   )
 }

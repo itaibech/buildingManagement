@@ -4,7 +4,8 @@ import { formatILS, HEBREW_MONTHS } from '../../lib/format'
 import { he } from '../../lib/he'
 import { AptPlate, ListSkeleton } from '../../ui'
 import { Warnings } from '../import/PreviewStep'
-import { toShekels, type Status, type SyncSummary } from './compare'
+import { toShekels, type Status } from './compare'
+import type { SyncSummary } from './plan'
 import { DiffList } from './DiffList'
 import type { SyncFlow } from './useSyncFlow'
 
@@ -19,8 +20,9 @@ function Settings({ flow }: { flow: SyncFlow }) {
       <NumberInput label={he.sync.year} description={he.sync.yearHint} value={flow.year} min={2000} max={2100}
         allowDecimal={false} hideControls inputMode="numeric" dir="ltr" onChange={(v) => flow.setYear(Number(v) || 0)} />
       {levyCols.map((c) => (
-        <Select key={c.col} label={he.sync.levyMonth(c.header)} data={[{ value: '', label: he.sync.levyNone }, ...months]}
-          value={flow.levy[c.col]?.replace(/^\d{4}/, String(flow.year)) ?? ''} allowDeselect={false}
+        <Select key={c.col} label={he.sync.levyMonth(c.header)} data={months} placeholder={he.import.pickMonth}
+          value={flow.levy[c.col]?.replace(/^\d{4}/, String(flow.year)) ?? null} allowDeselect={false}
+          error={flow.levy[c.col] ? undefined : he.sync.levyMissing}
           onChange={(v) => flow.setLevy({ ...flow.levy, [c.col]: v || null })} />
       ))}
     </SimpleGrid>
@@ -66,7 +68,7 @@ export function Summary({ summary }: { summary: SyncSummary }) {
   )
 }
 
-interface ReviewProps { flow: SyncFlow; onApply: () => void; pending: boolean; error: boolean }
+interface ReviewProps { flow: SyncFlow; onApply: () => void; pending: boolean; error: string }
 
 export function ReviewStep({ flow, onApply, pending, error }: ReviewProps) {
   const [showSame, setShowSame] = useState(false)
@@ -76,6 +78,9 @@ export function ReviewStep({ flow, onApply, pending, error }: ReviewProps) {
   return (
     <Stack gap="md">
       <Settings flow={flow} />
+      <Group justify="flex-end">
+        <Button variant="subtle" onClick={flow.refresh} loading={flow.db.isFetching}>{he.sync.refresh}</Button>
+      </Group>
       {flow.db.isError && <Alert color="debt">{he.sync.loadFailed}</Alert>}
       {flow.db.isLoading ? <ListSkeleton /> : <>
         <Counts flow={flow} />
@@ -84,9 +89,10 @@ export function ReviewStep({ flow, onApply, pending, error }: ReviewProps) {
           : <DiffList diffs={visible} choices={flow.choices} onChoose={flow.choose} />}
         {flow.summary && <Summary summary={flow.summary} />}
         <Warnings items={flow.read.warnings} />
-        {error && <Alert color="debt">{he.sync.failed}</Alert>}
+        {error && <Alert color="debt">{error}</Alert>}
+        {flow.missingLevy.length > 0 && <Alert color="signal">{he.sync.levyMissing}</Alert>}
         {flow.summary?.ops === 0 && <Text size="sm" c="dimmed">{he.sync.nothingSelected}</Text>}
-        <Button size="md" onClick={onApply} loading={pending} disabled={!flow.summary || flow.summary.ops === 0}>{he.sync.applyAll}</Button>
+        <Button size="md" onClick={onApply} loading={pending} disabled={!flow.summary || flow.summary.ops === 0 || flow.missingLevy.length > 0}>{he.sync.applyAll}</Button>
       </>}
     </Stack>
   )

@@ -4,7 +4,7 @@ import { formatDate, formatILS, monthLabel } from '../../lib/format'
 import { he } from '../../lib/he'
 import { ListSkeleton } from '../../ui'
 import { useSyncRuns, type SyncRun } from './api'
-import type { Op } from './compare'
+import type { Op } from './plan'
 
 const ils = (n: number): string => formatILS(n)
 

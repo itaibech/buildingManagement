@@ -6,7 +6,7 @@ import { ImportError } from '../import/parseWorkbook'
 import { UploadStep } from '../import/PreviewStep'
 import { readWorkbook } from '../import/readWorkbook'
 import { WizardSteps } from '../import/WizardSteps'
-import { useApplySync, type SyncCounts } from './api'
+import { StaleSyncError, useApplySync, type SyncCounts } from './api'
 import { ReviewStep } from './ReviewStep'
 import { SyncHistory } from './SyncHistory'
 import { useSyncFlow, type SyncFlow } from './useSyncFlow'
@@ -58,17 +58,18 @@ export default function SyncPage() {
     window.scrollTo({ top: 0 })
   }, [active])
   const onApply = (): void => {
-    const ops = flow.ops()
-    if (ops.length === 0 || !flow.read) return
-    apply.mutate({ year: flow.year, fileName: flow.read.fileName, ops }, {
+    const input = flow.submission()
+    if (!input) return
+    apply.mutate(input, {
       onSuccess: (c) => { setCounts(c); notifySuccess(he.sync.applied); setActive(2) },
-      onError: () => notifyError(he.sync.failed),
+      onError: (e) => notifyError(e instanceof StaleSyncError ? he.sync.stale : he.sync.failed),
     })
   }
+  const error = !apply.isError ? '' : apply.error instanceof StaleSyncError ? he.sync.stale : he.sync.failed
   const again = (): void => { apply.reset(); flow.reset(); setActive(0) }
   const bodies = {
     upload: <UploadStep {...upload} intro={he.sync.intro} hint={he.sync.fileHint} />,
-    review: <ReviewStep flow={flow} onApply={onApply} pending={apply.isPending} error={apply.isError} />,
+    review: <ReviewStep flow={flow} onApply={onApply} pending={apply.isPending} error={error} />,
     done: <DoneStep counts={counts} onAgain={again} />,
   }
   return (

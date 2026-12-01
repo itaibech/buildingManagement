@@ -32,7 +32,7 @@ export const syncIncomeFixture: unknown[][] = [
 ]
 
 const pay = (id: string, apartment: number, month: string, amount: number, source = 'import', extra: Partial<DbPayment> = {}): DbPayment =>
-  ({ id, apartment, month: `2026-${month}`, amount, source, proof: false, special: false, ev: false, ...extra })
+  ({ id, apartment, month: `2026-${month}`, paidMonth: `2026-${month}`, amount, source, proof: false, special: false, ev: false, ...extra })
 
 /** The system's side of 2026 for the fixture. */
 export function syncDbFixture(): SyncDb {
@@ -54,5 +54,8 @@ export function syncDbFixture(): SyncDb {
       pay('p51', 5, '01', 300, 'auto'), // standing order, in the system only
     ],
     evCharges: [{ apartment: 3, month: '2026-01', amount: 100 }],
+    fees: [],
+    standingOrders: [],
+    currentMonth: '2026-11',
   }
 }
