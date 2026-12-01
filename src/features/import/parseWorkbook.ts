@@ -25,7 +25,7 @@ export const MAX_COLS = 60
 const pad = (n: number): string => String(n).padStart(2, '0')
 const text = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '')
 const isTotal = (v: unknown): boolean => text(v).replace('״', '"').startsWith('סה"כ')
-const monthIndex = (v: unknown): number => HEBREW_MONTHS.indexOf(text(v))
+export const monthIndex = (v: unknown): number => HEBREW_MONTHS.indexOf(text(v))
 const isSerial = (v: unknown): v is number => typeof v === 'number' && v >= 40000 && v <= 60000
 const isYear = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 2000 && v <= 2100
 const ym = (year: number, monthIdx: number): string => `${year}-${pad(monthIdx + 1)}`

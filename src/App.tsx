@@ -31,6 +31,7 @@ const ApartmentsPage = lazy(() => import('./features/tenants/ApartmentsPage'))
 const ApartmentPage = lazy(() => import('./features/tenants/ApartmentPage'))
 const UsersPage = lazy(() => import('./features/tenants/UsersPage'))
 const ImportPage = lazy(() => import('./features/import/ImportPage'))
+const SyncPage = lazy(() => import('./features/sync/SyncPage'))
 const EvPage = lazy(() => import('./features/ev/EvPage'))
 const ChargerPage = lazy(() => import('./features/ev/ChargerPage'))
 const EvImportPage = lazy(() => import('./features/ev/EvImportPage'))
@@ -135,6 +136,7 @@ export default function App() {
                 <Route path="apartments/:id/letter" element={<DebtLetterPage />} />
                 <Route path="users" element={<UsersPage />} />
                 <Route path="import" element={<ImportPage />} />
+                <Route path="import/sync" element={<SyncPage />} />
                 <Route path="ev" element={<EvPage />} />
                 <Route path="ev/import" element={<EvImportPage />} />
                 <Route path="ev/:id" element={<ChargerPage />} />

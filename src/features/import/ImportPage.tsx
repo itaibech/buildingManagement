@@ -1,4 +1,6 @@
 import { Button, Group } from '@mantine/core'
+import { IconRefresh } from '@tabler/icons-react'
+import { Link } from 'react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { he } from '../../lib/he'
 import { ListSkeleton, notifyError, notifySuccess, PageHeader } from '../../ui'
@@ -117,7 +119,9 @@ export default function ImportPage() {
   const body = stepBodies({ st, d, ctx, go: (i) => () => setActive(i), upload, save, confirm, counts, again: () => { save.reset(); setActive(0) } })
   return (
     <>
-      <PageHeader title={he.nav.import} />
+      <PageHeader title={he.nav.import} subtitle={he.sync.fromImport} extra={
+        <Button component={Link} to="/import/sync" variant="light" leftSection={<IconRefresh size={20} stroke={1.75} aria-hidden="true" />}>{he.nav.sync}</Button>
+      } />
       <WizardSteps steps={STEPS} labels={he.import.steps} bodies={body} active={active} onStep={setActive} />
     </>
   )
